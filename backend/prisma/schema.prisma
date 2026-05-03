@@ -1,0 +1,157 @@
+// 这是你的Prisma schema文件
+// 了解更多：https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  username      String    @unique
+  password      String
+  name          String?
+  avatar        String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tasks         Task[]
+  assignedTasks Task[]    @relation(name: "assignedTasks")
+  projects      Project[]
+  contexts      Context[]
+  tags          Tag[]
+  notes         Note[]
+}
+
+model Task {
+  id            String    @id @default(cuid())
+  title         String
+  description   String?
+  status        String    @default("INBOX")
+  priority      String    @default("MEDIUM")
+  dueDate       DateTime?
+  completedAt   DateTime?
+  isRecurring   Boolean   @default(false)
+  recurrenceRule String?
+
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  assigneeId    String?
+  assignee      User?     @relation(name: "assignedTasks", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  projectId     String?
+  project       Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  contextId     String?
+  context       Context?  @relation(fields: [contextId], references: [id], onDelete: SetNull)
+
+  waitingFor    String?   // 等待的人或事
+  nextAction    String?   // 下一步行动
+
+  tags          TaskTag[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId, status])
+  @@index([userId, dueDate])
+  @@index([userId, priority])
+  @@index([assigneeId, status])
+}
+
+model Project {
+  id            String    @id @default(cuid())
+  name          String
+  description   String?
+  status        String    @default("ACTIVE")
+  targetDate    DateTime?
+  completedAt   DateTime?
+
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tasks         Task[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId, status])
+}
+
+model Context {
+  id            String    @id @default(cuid())
+  name          String
+  description   String?
+  icon          String?
+
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tasks         Task[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Tag {
+  id            String    @id @default(cuid())
+  name          String
+  color         String?
+
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tasks         TaskTag[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model TaskTag {
+  id            String    @id @default(cuid())
+  taskId        String
+  tagId         String
+  task          Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  tag           Tag       @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, tagId])
+  @@index([taskId])
+  @@index([tagId])
+}
+
+model Note {
+  id            String      @id @default(cuid())
+  title         String
+  content       String?
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  outgoingLinks NoteLink[]  @relation("NoteOutgoing")
+  incomingLinks NoteLink[]  @relation("NoteIncoming")
+
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([userId])
+  @@index([userId, title])
+}
+
+model NoteLink {
+  id        String   @id @default(cuid())
+  sourceId  String
+  source    Note     @relation("NoteOutgoing", fields: [sourceId], references: [id], onDelete: Cascade)
+  targetId  String
+  target    Note     @relation("NoteIncoming", fields: [targetId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([sourceId, targetId])
+  @@index([sourceId])
+  @@index([targetId])
+}
+

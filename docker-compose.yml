@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  # 后端服务
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=file:/app/dev.db
+      - JWT_SECRET=development-secret-key-change-in-production
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    depends_on:
+      - postgres
+    command: npm run dev
+
+  # 前端服务
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - VITE_API_URL=http://localhost:3000/api
+    command: npm run dev
+
+  # PostgreSQL数据库（生产环境可选）
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=gtd_user
+      - POSTGRES_PASSWORD=gtd_password
+      - POSTGRES_DB=gtd_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # SQLite数据库（开发环境）
+  # 注：SQLite使用本地文件，不需要单独的容器服务
+
+volumes:
+  postgres_data:
